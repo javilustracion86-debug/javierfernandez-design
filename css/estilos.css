@@ -49,7 +49,7 @@ body.dia{background:#e2b685}
 
 /* ===== 5. Cartuchos ===== */
 .cart{position:absolute;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:grab;touch-action:none;
-  transition:transform .35s cubic-bezier(.2,.9,.3,1.2),clip-path .35s}
+  transition:transform 2s cubic-bezier(.2,.9,.3,1.2),clip-path .35s}
 .cart img{left:0;top:0}
 .cart span{position:absolute;font-size:44px;line-height:1;color:#3a2a3a;transform:translate(-46%,-46%);pointer-events:none}
 .naranja{left:662px;top:747px;width:200px;height:174px}
@@ -61,7 +61,15 @@ body.dia{background:#e2b685}
 .cart:hover,.cart:focus-visible{transform:scale(1.1);z-index:3}
 .cart:focus-visible,.boton:focus-visible{outline:4px solid #7fe0e8;outline-offset:4px}
 .cart.cogido{transition:none;cursor:grabbing;z-index:5;filter:drop-shadow(0 16px 0 rgb(20 6 20/.35))}
-.cart.dentro{transform:translate(var(--x),var(--y));clip-path:inset(0 0 40% 0);z-index:2}
+.cart.dentro{transform:translate(var(--x),var(--y));clip-path:inset(0 0 40% 0);z-index:2;animation:encajar .6s ease-in-out}
+/* Al encajar: mientras viaja a la ranura sube un poco, luego cae, se hunde y rebota levemente.
+   Usa la propiedad translate (aparte de transform) para sumarse al viaje sin pisarlo. */
+@keyframes encajar{
+  0%{translate:0 0;clip-path:inset(0 0 0 0)}
+  40%{translate:0 -36px;clip-path:inset(0 0 0 0)}
+  85%{translate:0 4px}
+  100%{translate:0 0;clip-path:inset(0 0 40% 0)}
+}
 
 /* ===== 6. Zoom, botones y panel del proyecto ===== */
 /* Lleva el centro de la pantalla de la tele al centro de la ventana y amplía */
@@ -85,4 +93,4 @@ body.dia{background:#e2b685}
   .pantalla .frase{font-size:38px;line-height:62px}
   .pantalla .aviso{font-size:32px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

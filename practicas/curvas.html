@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Comparar curvas (ease)</title>
+<style>
+  body { background: #2b2a4c; color: #f4f1ea; font-family: monospace; margin: 0; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { margin: 0 0 16px; opacity: .8; }
+  .controles { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+  button { background: #ff8a5c; color: #1a1c2e; border: 0; padding: 10px 16px; font: inherit; cursor: pointer; }
+  input[type=text] { font: inherit; padding: 8px; width: 260px; }
+
+  .pistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+  .pista { background: #1a1c2e; padding: 12px; }
+  .pista h2 { font-size: 14px; margin: 0 0 4px; color: #7fe0e8; }
+  .pista code { font-size: 11px; opacity: .7; display: block; min-height: 2.6em; }
+
+  /* La "caja" donde cae el cartucho: la línea naranja es la ranura */
+  .caja { position: relative; height: 240px; overflow: hidden; }
+  .ranura { position: absolute; left: 0; right: 0; top: 170px; height: 3px; background: #ff8a5c; }
+  .caja img { position: absolute; left: 50%; width: 120px; translate: -50% 0; top: 69px;
+    clip-path: inset(0 0 0 0); }
+  /* Misma idea que en la práctica 8: empieza con la base en la ranura (69 + 101 de alto = 170),
+     baja 61 px y se recorta 61 px a la vez, con la MISMA curva */
+  .caja img.dentro { top: 130px; clip-path: inset(0 0 61px 0); transition: top .8s var(--curva), clip-path .8s var(--curva); }
+
+  /* Dibujo de la curva: tiempo → horizontal, avance → vertical */
+  svg { width: 100%; height: 90px; background: #232541; margin-top: 8px; }
+  svg path { fill: none; stroke: #7fe0e8; stroke-width: 2; }
+  svg .eje { stroke: #ffffff33; stroke-width: 1; }
+</style>
+</head>
+<body>
+  <h1>Comparar curvas de animación</h1>
+  <p>Cada cartucho baja a la ranura con una curva distinta (más lento que en la práctica 8 para que se aprecie).</p>
+
+  <div class="controles">
+    <button id="repetir">▶ Repetir</button>
+    <label>Prueba la tuya: <input type="text" id="propia" value="cubic-bezier(.2, .9, .3, 1.2)"></label>
+  </div>
+
+  <div class="pistas" id="pistas"></div>
+
+  <script>
+    // Las curvas a comparar, con los 4 números de su cubic-bezier para poder dibujarlas
+    const curvas = [
+      { nombre: "linear",      css: "linear",      p: [0, 0, 1, 1] },
+      { nombre: "ease-in",     css: "ease-in",     p: [.42, 0, 1, 1] },
+      { nombre: "ease-out",    css: "ease-out",    p: [0, 0, .58, 1] },
+      { nombre: "ease-in-out (la actual)", css: "ease-in-out", p: [.42, 0, .58, 1] },
+      { nombre: "tuya", css: "", p: null, propia: true }
+    ];
+
+    const pistas = document.getElementById("pistas");
+    const propia = document.getElementById("propia");
+
+    // Saca los 4 números de un texto "cubic-bezier(a, b, c, d)"
+    const leerBezier = (texto) => {
+      const n = texto.match(/-?\d*\.?\d+/g);
+      return n && n.length === 4 ? n.map(Number) : null;
+    };
+
+    // Dibuja la curva en el SVG (100x100, con margen arriba y abajo para los rebotes)
+    const dibujar = (svg, p) => {
+      if (!p) { svg.querySelector("path").setAttribute("d", ""); return; }
+      const [x1, y1, x2, y2] = p;
+      const y = (v) => 80 - v * 60;   // el 0 abajo, el 1 arriba
+      svg.querySelector("path").setAttribute("d",
+        `M0 ${y(0)} C ${x1 * 100} ${y(y1)}, ${x2 * 100} ${y(y2)}, 100 ${y(1)}`);
+    };
+
+    curvas.forEach((c) => {
+      const div = document.createElement("div");
+      div.className = "pista";
+      div.innerHTML = `
+        <h2>${c.nombre}</h2>
+        <code></code>
+        <div class="caja">
+          <div class="ranura"></div>
+          <img src="../assets/img/escena/cartucho-verde-noche.webp" alt="" draggable="false">
+        </div>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line class="eje" x1="0" y1="80" x2="100" y2="80"></line>
+          <line class="eje" x1="0" y1="20" x2="100" y2="20"></line>
+          <path></path>
+        </svg>`;
+      pistas.appendChild(div);
+      c.div = div;
+    });
+
+    // Aplica a cada pista su curva (la "tuya" sale del cuadro de texto)
+    const aplicar = () => {
+      curvas.forEach((c) => {
+        const css = c.propia ? propia.value : c.css;
+        const p = c.propia ? leerBezier(propia.value) : c.p;
+        c.div.style.setProperty("--curva", css);
+        c.div.querySelector("code").textContent = css;
+        dibujar(c.div.querySelector("svg"), p);
+      });
+    };
+
+    // Vuelve a ponerlos arriba sin animar y los deja caer otra vez
+    const repetir = () => {
+      aplicar();
+      const imgs = document.querySelectorAll(".caja img");
+      imgs.forEach((img) => img.classList.remove("dentro"));
+      document.body.offsetWidth;   // obliga a pintar la posición de arriba
+      setTimeout(() => imgs.forEach((img) => img.classList.add("dentro")), 300);
+    };
+
+    document.getElementById("repetir").addEventListener("click", repetir);
+    propia.addEventListener("change", repetir);
+    addEventListener("load", repetir);
+  </script>
+</body>
+</html>

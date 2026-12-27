@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Práctica 8</title>
+<style>
+  body { background: #2b2a4c; margin: 0; height: 100vh; overflow: hidden; }
+
+  /* La escena entera: el zoom la amplía centrando la pantalla de la tele */
+  /* Estas transiciones son las de SALIDA (al quitar la clase): el espejo de la entrada.
+     La habitación reaparece en la primera mitad del alejamiento */
+  .escena { position: relative; height: 100%; transform-origin: 903px 228px; transition: transform 1s ease-in-out, opacity .5s ease-out; }
+  /* La clase del body controla el estado: con "viendo-proyecto" hay zoom.
+     A mitad del acercamiento la habitación entera (tele incluida) se desvanece */
+  body.viendo-proyecto .escena {
+    transform: translate(calc(50vw - 903px), calc(50vh - 228px)) scale(6);
+    opacity: 0;
+    transition: transform 1s ease-in-out, opacity .5s ease-in .5s;
+  }
+
+  #tele { position: absolute; left: 760px; top: 60px; width: 330px; }
+  #consola { position: absolute; left: 300px; top: 400px; transition: filter .2s; }
+  #consola.brilla { filter: drop-shadow(0 0 16px #ff8a5c) drop-shadow(0 0 40px #ff6428); }
+  /* clip-path de partida "sin recorte", para que el navegador pueda animar desde aquí */
+  .cartucho { position: absolute; cursor: grab; clip-path: inset(0 0 0 0); }
+
+  /* Encaje en dos pasos (las clases las pone el JS al soltar):
+     1) "encajando": viaja hasta justo encima de la ranura, con la base tocando la ranura. Se ve entero.
+     2) "dentro": baja hasta su sitio y, a la vez, se recorta por abajo lo mismo que baja.
+        Como los dos cambios duran lo mismo y usan la misma curva, el borde del recorte se queda
+        quieto en la ranura: parece que el cartucho se mete dentro de la consola.
+     --corte (lo calcula el JS) = cuánto del cartucho queda escondido bajo la ranura */
+  .cartucho.encajando { transition: left 1.2s cubic-bezier(.5, .3, .3, 1), top .3s cubic-bezier(1, .3, .3, 1); }
+  .cartucho.dentro {
+    clip-path: inset(0 0 var(--corte) 0);
+    transition: top .3s cubic-bezier(1, .3, .3, 1), clip-path .3s cubic-bezier(1, .3, .3, 1);
+  }
+  #naranja { left: 60px; top: 40px; }
+  #violeta { left: 60px; top: 230px; }
+  #verde { left: 60px; top: 420px; }
+
+  /* Contenido del proyecto: aparece mientras la cámara se acerca.
+     Empieza pequeño y transparente y crece a la vez que el zoom, como si viniera de la pantalla */
+  .proyecto {
+    position: fixed; inset: 0; display: grid; place-content: center; gap: 16px;
+    padding: 24px; text-align: center; color: #f4f1ea; font-family: monospace;
+    background: #1a1c2e;
+    opacity: 0; visibility: hidden; transform: scale(.4);
+    /* Salida: se desvanece y encoge mientras la cámara se aleja */
+    transition: opacity .6s ease-in, visibility 0s .6s, transform 1s ease-in-out;
+  }
+  body.viendo-proyecto .proyecto {
+    opacity: 1; visibility: visible; transform: scale(1);
+    transition: opacity .6s ease-out .4s, visibility 0s .4s, transform 1s ease-in-out;
+  }
+  .proyecto h2 { margin: 0; font-size: 32px; color: #7fe0e8; }
+  .proyecto p { margin: 0; font-size: 18px; max-width: 40ch; line-height: 1.5; }
+
+  /* Para colocar el zoom de golpe (sin animación) al llegar desde un proyecto */
+  .sin-transicion, .sin-transicion * { transition: none !important; }
+</style>
+</head>
+<body>
+  <div class="escena" id="escena">
+    <img id="tele" src="../assets/img/escena/tele-noche.webp" alt="Tele" draggable="false">
+    <img id="consola" src="../assets/img/escena/consola-noche.webp" alt="Consola" draggable="false">
+    <img class="cartucho" id="naranja" data-proyecto="naranja" src="../assets/img/escena/cartucho-naranja-noche.webp" alt="Cartucho naranja" draggable="false">
+    <img class="cartucho" id="violeta" data-proyecto="violeta" src="../assets/img/escena/cartucho-violeta-noche.webp" alt="Cartucho violeta" draggable="false">
+    <img class="cartucho" id="verde" data-proyecto="verde" src="../assets/img/escena/cartucho-verde-noche.webp" alt="Cartucho verde" draggable="false">
+  </div>
+
+  <section class="proyecto" id="proyecto" aria-live="polite">
+    <h2 id="titulo"></h2>
+    <p id="descripcion"></p>
+  </section>
+
+  <script>
+    const escena = document.getElementById("escena");
+    const consola = document.getElementById("consola");
+    const cartuchos = document.querySelectorAll(".cartucho");
+    const titulo = document.getElementById("titulo");
+    const descripcion = document.getElementById("descripcion");
+
+    // Los datos de cada proyecto. La clave es el data-proyecto de su cartucho.
+    // "pagina" es la página de la web a la que se va cuando termina el zoom
+    const proyectos = {
+      naranja: { titulo: "Proyecto naranja", descripcion: "Texto de ejemplo: aquí irá la descripción del primer proyecto.", pagina: "proyectos/naranja.html" },
+      violeta: { titulo: "Proyecto violeta", descripcion: "Texto de ejemplo: aquí irá la descripción del segundo proyecto.", pagina: "proyectos/violeta.html" },
+      verde:   { titulo: "Proyecto verde",   descripcion: "Texto de ejemplo: aquí irá la descripción del tercer proyecto.", pagina: "proyectos/verde.html" }
+    };
+    const DURACION_ZOOM = 1000;   // igual que el "transform 1s" del CSS
+    const VIAJE = 1000;            // igual que el .3s de .cartucho.encajando
+    const PAUSA = 300;            // lo que espera arriba, sobre la ranura, antes de meterse
+    const BAJADA = 500;           // igual que el .35s de .cartucho.dentro
+    const RANURA = 30;            // a cuántos px del borde de arriba de la consola está la ranura
+    const ESPERA_ZOOM = VIAJE + PAUSA + BAJADA + 100;   // el zoom empieza cuando el cartucho ya ha encajado
+
+    // El cartucho que tienes cogido (null = ninguno) y dónde lo agarraste
+    let agarrado = null;
+    let distanciaX = 0;
+    let distanciaY = 0;
+
+    // ¿Está el centro del cartucho en la zona de la ranura?
+    const estaEnLaRanura = (cartucho) => {
+      const centroX = cartucho.offsetLeft + cartucho.offsetWidth / 2;
+      const centroY = cartucho.offsetTop + cartucho.offsetHeight / 2;
+      return (
+        centroX >= consola.offsetLeft && centroX <= consola.offsetLeft + consola.offsetWidth &&
+        centroY >= consola.offsetTop - 100 && centroY <= consola.offsetTop + consola.offsetHeight - 100
+      );
+    };
+
+    // 1. Coger: cada cartucho escucha su propio pointerdown
+    cartuchos.forEach((cartucho) => {
+      cartucho.addEventListener("pointerdown", (evento) => {
+        agarrado = cartucho;
+        cartucho.classList.remove("encajando", "dentro");   // al cogerlo, entero y siguiendo al ratón sin retraso
+        distanciaX = evento.clientX - cartucho.offsetLeft;
+        distanciaY = evento.clientY - cartucho.offsetTop;
+      });
+    });
+
+    // 2. Mover el cartucho cogido y encender el brillo si está en la ranura
+    document.addEventListener("pointermove", (evento) => {
+      if (agarrado) {
+        agarrado.style.left = `${evento.clientX - distanciaX}px`;
+        agarrado.style.top = `${evento.clientY - distanciaY}px`;
+
+        if (estaEnLaRanura(agarrado)) {
+          consola.classList.add("brilla");
+        } else {
+          consola.classList.remove("brilla");
+        }
+      }
+    });
+
+    // 3. Soltar: si brilla, encajar y hacer zoom a la tele
+    document.addEventListener("pointerup", () => {
+      if (agarrado && consola.classList.contains("brilla")) {
+        const cartucho = agarrado;   // lo guardamos: agarrado vale null cuando lleguen los setTimeout
+        const topFinal = consola.offsetTop - 100;   // dónde queda al final (más alto = menos hundido)
+        const ranuraY = consola.offsetTop + RANURA;
+        // Lo que sobresale por debajo de la ranura en la posición final: eso se esconde
+        const corte = Math.max(0, topFinal + cartucho.offsetHeight - ranuraY);
+        cartucho.style.setProperty("--corte", `${corte}px`);
+
+        // Paso 1: viajar hasta encima de la ranura (la base del cartucho justo en la ranura)
+        cartucho.classList.add("encajando");   // primero la clase, para que el cambio de left/top se anime
+        cartucho.style.left = `${consola.offsetLeft + consola.offsetWidth / 2.2 - cartucho.offsetWidth / 2.2}px`;
+        cartucho.style.top = `${topFinal - corte}px`;
+        consola.classList.remove("brilla");
+
+        // Paso 2: bajar y recortarse a la vez, como si entrara en la consola
+        setTimeout(() => {
+          if (!cartucho.classList.contains("encajando")) return;   // lo han vuelto a coger
+          cartucho.classList.replace("encajando", "dentro");
+          cartucho.style.top = `${topFinal}px`;
+        }, VIAJE + PAUSA);   // llega arriba, espera la pausa y entonces baja
+
+        // Rellenar el contenido con los datos de ESTE cartucho
+        const datos = proyectos[agarrado.dataset.proyecto];
+        titulo.textContent = datos.titulo;
+        descripcion.textContent = datos.descripcion;
+
+        // Cuando ha encajado, cambiar el estado: el CSS hace el zoom y muestra el proyecto
+        setTimeout(() => {
+          document.body.classList.add("viendo-proyecto");
+        }, ESPERA_ZOOM);
+
+        // Cuando el zoom acaba, ir a la página del proyecto
+        setTimeout(() => {
+          location.href = datos.pagina;
+        }, ESPERA_ZOOM + DURACION_ZOOM);
+      }
+      agarrado = null;
+    });
+
+    // 4. Volver de la tele a la habitación: el mismo zoom, pero al revés.
+    //    La página del proyecto enlaza a "practica8.html?desde=naranja" (o violeta, verde).
+    //    Los cartuchos vuelven a su sitio inicial: borrar left/top que puso el arrastre
+    //    hace que manden otra vez las posiciones del CSS (#naranja, #violeta, #verde).
+    const colocarCartuchos = () => {
+      cartuchos.forEach((cartucho) => {
+        cartucho.classList.remove("encajando", "dentro");   // vuelven enteros y de golpe, sin animar el viaje
+        cartucho.style.left = "";
+        cartucho.style.top = "";
+      });
+    };
+
+    const desde = new URLSearchParams(location.search).get("desde");
+    if (proyectos[desde]) {
+      // a) Empezar ya dentro de la tele, sin animar: la página se ve igual que la del proyecto
+      titulo.textContent = proyectos[desde].titulo;
+      descripcion.textContent = proyectos[desde].descripcion;
+      document.body.classList.add("sin-transicion", "viendo-proyecto");
+
+      // b) Cuando las imágenes han cargado (para que la habitación ya esté dibujada), alejarse
+      addEventListener("load", () => {
+        document.body.offsetWidth;   // obliga al navegador a "pintar" el zoom antes de quitarlo
+        document.body.classList.remove("sin-transicion", "viendo-proyecto");
+        history.replaceState(null, "", location.pathname);   // quita el ?desde= de la dirección
+      });
+    }
+
+    // Al volver con el botón "atrás", el navegador puede restaurar la página tal como
+    // la dejamos (con el zoom puesto y el cartucho en la consola). Si pasa,
+    // devolvemos los cartuchos a su sitio y quitamos la clase: se aleja igual.
+    addEventListener("pageshow", (evento) => {
+      if (evento.persisted) {
+        colocarCartuchos();
+        document.body.classList.remove("viendo-proyecto");
+      }
+    });
+
+  </script>
+</body>
+</html>

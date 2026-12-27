@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Práctica 7</title>
+<style>
+  body { background: #2b2a4c; margin: 0; height: 100vh; overflow: hidden; }
+  #consola { position: absolute; left: 500px; top: 400px; transition: filter .2s; }
+  #consola.brilla { filter: drop-shadow(0 0 16px #ff8a5c) drop-shadow(0 0 40px #ff6428); }
+  .cartucho { position: absolute; cursor: grab; }
+  #naranja { left: 60px; top: 60px; }
+  #violeta { left: 60px; top: 260px; }
+  #verde { left: 60px; top: 460px; }
+</style>
+</head>
+<body>
+  <img id="consola" src="../assets/img/escena/consola-noche.webp" alt="Consola" draggable="false">
+  <img class="cartucho" id="naranja" src="../assets/img/escena/cartucho-naranja-noche.webp" alt="Cartucho naranja" draggable="false">
+  <img class="cartucho" id="violeta" src="../assets/img/escena/cartucho-violeta-noche.webp" alt="Cartucho violeta" draggable="false">
+  <img class="cartucho" id="verde" src="../assets/img/escena/cartucho-verde-noche.webp" alt="Cartucho verde" draggable="false">
+  <script>
+    // Práctica 7: arrastrar los tres cartuchos
+    const consola = document.getElementById("consola");
+    const cartuchos = document.querySelectorAll(".cartucho");
+
+    cartuchos.forEach((cartucho) => {
+      // Cada cartucho tiene sus propias variables
+      let agarrado = false;
+      let distanciaX = 0;
+      let distanciaY = 0;
+
+      cartucho.addEventListener("pointerdown", (evento) => {
+        agarrado = true;
+        distanciaX = evento.clientX - cartucho.offsetLeft;
+        distanciaY = evento.clientY - cartucho.offsetTop;
+        cartucho.style.zIndex = 5;   // el que coges va por encima de los demás
+      });
+
+      document.addEventListener("pointermove", (evento) => {
+        if (!agarrado) return;   // si no es este cartucho el que se arrastra, no hace nada
+
+        cartucho.style.left = `${evento.clientX - distanciaX}px`;
+        cartucho.style.top = `${evento.clientY - distanciaY}px`;
+
+        const consolaX = consola.offsetLeft;
+        const consolaY = consola.offsetTop;
+        const centroCartuchoX = cartucho.offsetLeft + cartucho.offsetWidth / 2;
+        const centroCartuchoY = cartucho.offsetTop + cartucho.offsetHeight / 2;
+
+        if (
+          centroCartuchoX >= consolaX && centroCartuchoX <= consolaX + consola.offsetWidth &&
+          centroCartuchoY >= consolaY - 100 && centroCartuchoY <= consolaY + consola.offsetHeight - 100
+        ) {
+          consola.classList.add("brilla");
+        } else {
+          consola.classList.remove("brilla");
+        }
+      });
+
+      document.addEventListener("pointerup", () => {
+        if (!agarrado) return;   // solo encaja el cartucho que se estaba arrastrando
+        agarrado = false;
+        cartucho.style.zIndex = "";
+
+        if (consola.classList.contains("brilla")) {
+          // Centrado sobre la consola (sirve aunque cada cartucho mida distinto)
+          cartucho.style.left = `${consola.offsetLeft + consola.offsetWidth / 2 - cartucho.offsetWidth / 2}px`;
+          cartucho.style.top = `${consola.offsetTop - 100}px`;
+          consola.classList.remove("brilla");
+        }
+      });
+    });
+  </script>
+</body>
+</html>
