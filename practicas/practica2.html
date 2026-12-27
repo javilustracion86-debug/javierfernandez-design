@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Práctica 2</title>
+<style>
+  body { background: #2b2a4c; text-align: center; }
+  .escena { position: relative; width: 2720px; height: 1530px; margin: 0 auto; zoom: .35; }
+  .escena img { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+  <div class="escena">
+    <img data-img="pared" src="../assets/img/escena/pared-noche.webp" alt="">
+    <img data-img="mesa" src="../assets/img/escena/mesa-noche.webp" alt="" style="top: 866px">
+    <img data-img="tele" src="../assets/img/escena/tele-noche.webp" alt="" style="left: 990px; top: 66px">
+    <img data-img="consola" src="../assets/img/escena/consola-noche.webp" alt="" style="left: 1350px; top: 968px">
+    <img data-img="cartucho-naranja" src="../assets/img/escena/cartucho-naranja-noche.webp" alt="" style="left: 662px; top: 747px">
+    <img data-img="cartucho-violeta" src="../assets/img/escena/cartucho-violeta-noche.webp" alt="" style="left: 813px; top: 890px">
+    <img data-img="cartucho-verde" src="../assets/img/escena/cartucho-verde-noche.webp" alt="" style="left: 635px; top: 925px">
+  </div>
+  <button id="modo">Día</button>
+  <script>
+    // 1. Guarda en una constante la lista de todas las imágenes
+    const imagenes = document.querySelectorAll(".escena img");
+// 2. Recorre la lista y cambia el src de cada una a su versión de día
+    
+//3. ejecuta la funcion cuando se haga click en el boton
+    const cambiarModo = document.getElementById("modo");
+    cambiarModo.addEventListener("click", () => {
+        document.body.classList.toggle("dia")
+        imagenes.forEach((img) => {
+      const nombre = img.dataset.img;
+      const esDeDia = document.body.classList.contains("dia");    
+      img.src = `../assets/img/escena/${nombre}-${esDeDia ? 'dia' : 'noche'}.webp`;});
+      modo.textContent = document.body.classList.contains("dia") ? "Noche" : "Día";
+    });
+  </script>
+</body>
+</html>

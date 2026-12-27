@@ -1,0 +1,88 @@
+/* ===== 1. Base ===== */
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:#2b2a4c;color:#f4f1ea;font-family:"Press Start 2P",monospace;position:relative}
+body.dia{background:#e2b685}
+
+/* ===== 2. La escena =====
+   Es un lienzo de 2720x1530, la medida de las capas de Magnific.
+   --s  = escala (la calcula JS)
+   --px, --py = punto del lienzo que queda en el centro de la ventana
+   --cx, --cy = posición de la consola (la ranura la sigue)            */
+.escena{--px:1360px;--py:765px;--cx:1350px;--cy:968px;--ty:66px;
+  position:absolute;left:50%;top:50%;width:2720px;height:1530px;transform-origin:0 0;
+  transform:scale(var(--s,1)) translate(calc(-1*var(--px)),calc(-1*var(--py)));
+  transition:transform .9s cubic-bezier(.7,0,.2,1)}
+.escena img{position:absolute;display:block;max-width:none;pointer-events:none;user-select:none}
+.pared{left:0;top:0}
+.mesa{left:0;top:866px}
+.tele{left:990px;top:var(--ty)}
+.consola{left:var(--cx);top:var(--cy)}
+
+/* Sombras duras, en bloques de 8 px como el dibujo */
+.sombra{position:absolute;background:rgb(20 6 20/.45)}
+.sombra.t{left:1072px;top:calc(var(--ty) + 974px);width:942px;height:24px}
+.sombra.c{left:calc(var(--cx) + 18px);top:calc(var(--cy) + 146px);width:410px;height:18px}
+
+/* Relleno para pantallas verticales: la pared y el mueble se repiten en espejo */
+.extra{position:absolute;left:0;width:2720px;overflow:hidden;display:none}
+.extra img{left:0}
+.extra.arriba{top:-344px;height:350px;transform:scaleY(-1)}
+.extra.arriba2{top:-688px;height:350px}
+.extra.arriba3{top:-1032px;height:350px;transform:scaleY(-1)}
+.extra.arriba img,.extra.arriba2 img,.extra.arriba3 img{top:0}
+.extra.abajo{top:1524px;height:374px;transform:scaleY(-1)}
+.extra.abajo img{bottom:0}
+
+/* ===== 3. Texto dentro de la pantalla ===== */
+.pantalla{position:absolute;left:1105px;width:745px;top:calc(var(--ty) + 284px);height:570px;text-align:center}
+.pantalla>*{position:absolute;left:0;width:100%;line-height:1;transform:translateY(-50%)}
+.pantalla h1{top:110px;font-size:42px;font-weight:400}
+.pantalla .rol{top:190px;font-size:30px;color:#7fe0e8}
+.pantalla .frase{top:325px;font-size:30px;line-height:54px}
+.pantalla .aviso{top:480px;font-size:26px;color:#ff8a5c}
+
+/* ===== 4. Ranura y resplandor ===== */
+.ranura{position:absolute;left:calc(var(--cx) + 112px);top:calc(var(--cy) + 26px);width:187px;height:9px;transition:box-shadow .2s,background .2s}
+.lista .ranura{background:#ffb08a;box-shadow:0 0 24px 8px #ff8a5c,0 0 80px 24px rgb(255 100 40/.6)}
+.lista .consola{filter:drop-shadow(0 0 16px #ff8a5c) drop-shadow(0 0 44px #ff6428)}
+
+/* ===== 5. Cartuchos ===== */
+.cart{position:absolute;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:grab;touch-action:none;
+  transition:transform .35s cubic-bezier(.2,.9,.3,1.2),clip-path .35s}
+.cart img{left:0;top:0}
+.cart span{position:absolute;font-size:44px;line-height:1;color:#3a2a3a;transform:translate(-46%,-46%);pointer-events:none}
+.naranja{left:662px;top:747px;width:200px;height:174px}
+.violeta{left:813px;top:890px;width:210px;height:182px}
+.verde{left:635px;top:925px;width:226px;height:190px}
+.naranja span{left:99px;top:73px}
+.violeta span{left:101px;top:83px}
+.verde span{left:108px;top:86px}
+.cart:hover,.cart:focus-visible{transform:scale(1.1);z-index:3}
+.cart:focus-visible,.boton:focus-visible{outline:4px solid #7fe0e8;outline-offset:4px}
+.cart.cogido{transition:none;cursor:grabbing;z-index:5;filter:drop-shadow(0 16px 0 rgb(20 6 20/.35))}
+.cart.dentro{transform:translate(var(--x),var(--y));clip-path:inset(0 0 40% 0);z-index:2}
+
+/* ===== 6. Zoom, botones y panel del proyecto ===== */
+/* Lleva el centro de la pantalla de la tele al centro de la ventana y amplía */
+.escena.zoom{transform:scale(var(--z)) translate(-1478px,calc(-569px - var(--ty)))}
+.boton{border:0;background:#ff8a5c;color:#1a1c2e;font:13px "Press Start 2P",monospace;padding:13px 16px;min-height:44px;cursor:pointer;box-shadow:4px 4px 0 rgb(0 0 0/.45)}
+.modo{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:6}
+.proyecto{position:fixed;inset:0;z-index:10;background:#1a1c2e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;padding:24px;text-align:center;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+.proyecto.abierto{opacity:1;visibility:visible}
+.proyecto h2{font-size:24px;font-weight:400}
+.video{width:min(900px,90vw,100vh);aspect-ratio:16/9;background:#2a2d45;display:grid;place-items:center;font-size:12px;padding:16px;line-height:2}
+
+/* ===== 7. Pantalla vertical (móvil): otra composición con las mismas capas =====
+   La tele ocupa el ancho; delante, en fila, los cartuchos y la consola */
+@media(max-aspect-ratio:1/1){
+  .escena{--px:1550px;--py:min(690px,calc(1896px - 50vh/var(--s)));--cx:1662px;--cy:984px;--ty:6px}
+  .extra{display:block}
+  .naranja{left:1000px;top:971px}
+  .violeta{left:1200px;top:967px}
+  .verde{left:1412px;top:957px}
+  .pantalla .rol{font-size:36px}
+  .pantalla .frase{font-size:38px;line-height:62px}
+  .pantalla .aviso{font-size:32px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

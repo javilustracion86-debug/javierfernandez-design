@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Práctica 5</title>
+<style>
+  body { background: #2b2a4c; margin: 0; height: 100vh; overflow: hidden; }
+  .escena { position: relative; height: 100%; transform-origin: 903px 228px; transition: transform 1s ease-in-out; }
+  .escena.zoom { transform: translate(calc(50vw - 903px), calc(50vh - 228px)) scale(6); }
+  #tele { position: absolute; left: 760px; top: 60px; width: 330px; }
+  #consola { position: absolute; left: 300px; top: 400px; transition: filter .2s; }
+  #consola.brilla { filter: drop-shadow(0 0 16px #ff8a5c) drop-shadow(0 0 40px #ff6428); }
+  #cartucho { position: absolute; left: 60px; top: 60px; cursor: grab; }
+</style>
+</head>
+<body>
+  <div class="escena" id="escena">
+    <img id="tele" src="tele-noche.webp" alt="Tele" draggable="false">
+    <img id="consola" src="consola-noche.webp" alt="Consola" draggable="false">
+    <img id="cartucho" src="cartucho-verde-noche.webp" alt="Cartucho" draggable="false">
+  </div>
+  <script>
+    const verde = document.getElementById("cartucho");
+    const consola = document.getElementById("consola");
+    let agarrado = false;
+    let distanciaX = 0;
+    let distanciaY = 0;
+
+    verde.addEventListener("pointerdown", (evento) => {
+      agarrado = true;
+      distanciaX = evento.clientX - verde.offsetLeft;
+      distanciaY = evento.clientY - verde.offsetTop;
+    });
+
+    document.addEventListener("pointermove", (evento) => {
+      if (agarrado) {
+        verde.style.left = `${evento.clientX - distanciaX}px`;
+        verde.style.top = `${evento.clientY - distanciaY}px`;
+
+        const consolaX = consola.offsetLeft;
+        const consolaY = consola.offsetTop;
+        const centroCartuchoX = verde.offsetLeft + verde.offsetWidth / 2;
+        const centroCartuchoY = verde.offsetTop + verde.offsetHeight / 2;
+
+        if (
+          centroCartuchoX >= consolaX && centroCartuchoX <= consolaX + consola.offsetWidth &&
+          centroCartuchoY >= consolaY - 100 && centroCartuchoY <= consolaY + consola.offsetHeight - 100
+        ) {
+          consola.classList.add("brilla");
+        } else {
+          consola.classList.remove("brilla");
+        }
+      }
+    });
+
+    document.addEventListener("pointerup", () => {
+      agarrado = false;
+
+      if (consola.classList.contains("brilla")) {
+        verde.style.left = `${consola.offsetLeft + verde.offsetWidth / 2.4}px`;
+        verde.style.top = `${consola.offsetTop - 100}px`;
+        consola.classList.remove("brilla");
+
+        // Práctica 5: aquí, el zoom a la tele
+        const escena = document.getElementById("escena");
+        setTimeout(() => {
+  escena.classList.add("zoom");
+}, 500);
+      }
+    });
+  </script>
+</body>
+</html>

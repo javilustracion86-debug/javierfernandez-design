@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consola de proyectos</title>
+<meta name="claude:search" content="Portada interactiva de portfolio en pixel art de los 90: una habitacion con una tele, una consola y tres cartuchos. Se arrastra un cartucho a la consola y la camara entra en la tele para mostrar el proyecto. Tiene modo dia y noche.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<main class="escena" id="escena">
+  <img class="pared" data-img="pared" src="assets/img/escena/pared-noche.webp" width="2720" height="1530" alt="" draggable="false">
+  <div class="extra arriba"><img data-img="pared" src="assets/img/escena/pared-noche.webp" width="2720" height="1530" alt="" draggable="false"></div>
+  <div class="extra arriba2"><img data-img="pared" src="assets/img/escena/pared-noche.webp" width="2720" height="1530" alt="" draggable="false"></div>
+  <div class="extra arriba3"><img data-img="pared" src="assets/img/escena/pared-noche.webp" width="2720" height="1530" alt="" draggable="false"></div>
+  <img class="mesa" data-img="mesa" src="assets/img/escena/mesa-noche.webp" width="2720" height="664" alt="" draggable="false">
+  <div class="extra abajo"><img data-img="mesa" src="assets/img/escena/mesa-noche.webp" width="2720" height="664" alt="" draggable="false"></div>
+  <div class="sombra t"></div>
+  <img class="tele" data-img="tele" src="assets/img/escena/tele-noche.webp" width="1120" height="1010" alt="" draggable="false">
+  <div class="sombra c"></div>
+  <img class="consola" data-img="consola" src="assets/img/escena/consola-noche.webp" width="430" height="166" alt="Consola" draggable="false">
+  <div class="ranura" id="ranura"></div>
+  <div aria-live="polite">
+    <div class="pantalla" id="presentacion">
+      <h1>Javier Fernández</h1>
+      <p class="rol">Design engineer</p>
+      <p class="frase">Diseño y programo<br>interfaces con<br>movimiento</p>
+      <p class="aviso">▶ Inserta un proyecto</p>
+    </div>
+    <div class="pantalla" id="carga" hidden>
+      <p class="rol" id="cargaNombre"></p>
+      <p class="aviso">Cargando…</p>
+    </div>
+  </div>
+  <button class="cart naranja" data-nombre="Proyecto 1" aria-label="Insertar Proyecto 1"><img data-img="cartucho-naranja" src="assets/img/escena/cartucho-naranja-noche.webp" width="200" height="174" alt="" draggable="false"><span aria-hidden="true">1</span></button>
+  <button class="cart violeta" data-nombre="Proyecto 2" aria-label="Insertar Proyecto 2"><img data-img="cartucho-violeta" src="assets/img/escena/cartucho-violeta-noche.webp" width="210" height="182" alt="" draggable="false"><span aria-hidden="true">2</span></button>
+  <button class="cart verde" data-nombre="Proyecto 3" aria-label="Insertar Proyecto 3"><img data-img="cartucho-verde" src="assets/img/escena/cartucho-verde-noche.webp" width="226" height="190" alt="" draggable="false"><span aria-hidden="true">3</span></button>
+</main>
+<button class="boton modo" id="modo">Día</button>
+<section class="proyecto" id="proyecto" aria-labelledby="nombre">
+  <h2 id="nombre"></h2>
+  <div class="video">Aquí irá el vídeo del proyecto</div>
+  <button class="boton" id="volver">Volver a la habitación</button>
+</section>
+<script src="js/main.js"></script>
+</body>
+</html>

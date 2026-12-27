@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Calentamiento</title>
+<style>
+  body { background: #2b2a4c; margin: 0; height: 100vh; }
+  #cartucho { position: absolute; left: 100px; top: 100px; cursor: grab; }
+</style>
+</head>
+<body>
+  <img id="cartucho" src="cartucho-verde-noche.webp" alt="Cartucho" draggable="false">
+  <script>
+    //1. detectar cuando el usuario hace click sobre el cartucho
+    const verde = document.getElementById("cartucho");
+    let agarrado = false;
+    let distanciaX = 0;
+    let distanciaY = 0;
+    verde.addEventListener("pointerdown", (evento) => {
+        console.log("Has hecho click sobre el cartucho");
+        agarrado = true;
+        distanciaX = evento.clientX - verde.offsetLeft;
+        distanciaY = evento.clientY - verde.offsetTop;
+        
+    });
+    //2. detectar cuando el usuario mueve el ratón mientras mantiene el click
+    document.addEventListener("pointermove", (evento) => {
+        if (agarrado) {
+            console.log("Has movido el ratón mientras mantenías el click");
+           
+            verde.style.left = `${evento.clientX - distanciaX}px`;
+            verde.style.top = `${evento.clientY - distanciaY}px`;
+        }
+    });
+    //3. detectar cuando el usuario suelta el click
+    document.addEventListener("pointerup", (evento) => {
+        agarrado = false;
+        console.log("Has soltado el click sobre el cartucho");
+        
+    });
+  </script>
+</body>
+</html>

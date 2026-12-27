@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Caza de errores</title>
+<style>
+  body { background: #2b2a4c; text-align: center; transition: background .4s; }
+  body.dia { background: #e2b685; }
+  img { width: 500px; max-width: 100%; margin: 20px auto; }
+  #telenoche { display: block; }
+  #teledia { display: none; }
+</style>
+</head>
+<body>
+  <img id="telenoche" src="../assets/img/escena/tele-noche.webp" alt="Tele de noche">
+  <img id="teledia" src="../assets/img/escena/tele-dia.webp" alt="Tele de día">
+  <button id="modo1">Día</button>
+  <script>
+    const boton = document.getElementById("modo1");
+
+    const cambiarModo = () => {
+      
+      document.body.classList.toggle("dia");
+      const esDeDia = document.body.classList.contains("dia");
+      boton.textContent = esDeDia ? "noche" : "dia";
+      telenoche.style.display = esDeDia ? "none" : "block";
+      teledia.style.display = esDeDia ? "block" : "none";
+    }
+
+    boton.addEventListener('click', cambiarModo);
+  </script>
+</body>
+</html>

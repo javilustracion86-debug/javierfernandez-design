@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Práctica 4</title>
+<style>
+  body { background: #2b2a4c; margin: 0; height: 100vh; }
+  #consola { position: absolute; left: 500px; top: 350px; transition: filter .2s; }
+  #consola.brilla { filter: drop-shadow(0 0 16px #ff8a5c) drop-shadow(0 0 40px #ff6428); }
+  #cartucho { position: absolute; left: 100px; top: 100px; cursor: grab; }
+</style>
+</head>
+<body>
+  <img id="consola" src="consola-noche.webp" alt="Consola" draggable="false">
+  <img id="cartucho" src="cartucho-verde-noche.webp" alt="Cartucho" draggable="false">
+  <script>
+        const verde = document.getElementById("cartucho");
+    const consola = document.getElementById("consola");
+    let agarrado = false;
+    let distanciaX = 0;
+    let distanciaY = 0;
+
+    verde.addEventListener("pointerdown", (evento) => {
+      agarrado = true;
+      distanciaX = evento.clientX - verde.offsetLeft;
+      distanciaY = evento.clientY - verde.offsetTop;
+    });
+
+    document.addEventListener("pointermove", (evento) => {
+      if (agarrado) {
+        // 1. Mover el cartucho con el ratón
+        verde.style.left = `${evento.clientX - distanciaX}px`;
+        verde.style.top = `${evento.clientY - distanciaY}px`;
+
+        // 2. Calcular el centro del cartucho y la zona de la consola
+        const consolaX = consola.offsetLeft;
+        const consolaY = consola.offsetTop;
+        const centroCartuchoX = verde.offsetLeft + verde.offsetWidth / 2;
+        const centroCartuchoY = verde.offsetTop + verde.offsetHeight / 2;
+
+        // 3. Encender o apagar el brillo
+        if (
+          centroCartuchoX >= consolaX && centroCartuchoX <= consolaX + consola.offsetWidth &&
+          centroCartuchoY >= consolaY - 100 && centroCartuchoY <= consolaY + consola.offsetHeight - 100
+        ) {
+          consola.classList.add("brilla");
+        } else {
+          consola.classList.remove("brilla");
+        }
+      }
+    });
+
+    document.addEventListener("pointerup", () => {
+      agarrado = false;
+
+      // 4. Si brilla al soltar, encajar el cartucho en la ranura y apagar el brillo
+      if (consola.classList.contains("brilla")) {
+        verde.style.left = `${consola.offsetLeft + verde.offsetWidth / 2.4}px`;
+        verde.style.top = `${consola.offsetTop - 100}px`;
+        consola.classList.remove("brilla");
+      }
+    });
+
+   
+    
+  </script>
+</body>
+</html>

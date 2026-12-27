@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Caza de errores 2</title>
+<style>
+  body { background: #2b2a4c; margin: 0; height: 100vh; }
+  #cartucho { position: absolute; left: 100px; top: 100px; cursor: grab; }
+</style>
+</head>
+<body>
+  <img id="cartucho" src="cartucho-verde-noche.webp" alt="Cartucho" draggable="false">
+  <script>
+    const verde = document.getElementById("cartucho");
+    let agarrado = false;
+    let distanciaX = 0;
+    let distanciaY = 0;
+
+    verde.addEventListener("pointerdown", (evento) => {
+      agarrado = true;
+      distanciaX = evento.clientX - verde.offsetLeft;
+      distanciaY = evento.clientY - verde.offsetTop;
+      console.log(agarrado);
+    });
+
+    document.addEventListener("pointermove", (evento) => {
+      if (agarrado) {
+        verde.style.left = `${evento.clientX - distanciaX}px`;
+        verde.style.top = `${evento.clientY - distanciaY}px`;
+      }
+    });
+
+    document.addEventListener("pointerup", () => {
+      agarrado = false;
+      console.log(agarrado);
+    });
+  </script>
+</body>
+</html>
