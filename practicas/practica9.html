@@ -43,11 +43,51 @@
     top: var(--y0);
   }
 
-  /* Pantalla vertical (móvil de pie): cubrirla entera dejaría fuera la consola y los
-     cartuchos. Aquí se ajusta para que quepa la zona importante (de x = 280 a x = 1090,
-     unos 810 px de escena) y arriba y abajo queda el color de fondo. */
+  /* El marco recorta lo que sobresale de la escena. Sin él, en el móvil la escena
+     ensanchaba la página y el botón Día/Noche (fijo) se iba fuera de la pantalla */
+  .marco { position: fixed; inset: 0; overflow: hidden; }
+
+  /* ===== Puntos de corte =====
+     No van por anchos de dispositivo sino por la FORMA de la pantalla, que es lo que
+     decide qué parte de la escena cabe:
+     1. Horizontal (escritorio, portátil, móvil tumbado): la escena cubre toda la pantalla (lo de arriba).
+     2. Vertical ancho (tableta de pie, proporción mayor que 0,72): cabe la zona importante.
+     3. Vertical estrecho (móvil de pie, 0,72 o menos = 18/25): escena encuadrada en la tele
+        y la consola, y los cartuchos en una bandeja debajo.
+        El 0,72 deja margen para un iPhone bajo en Safari con las barras (375x553 = 0,678).
+        Los iPad más alargados a pantalla completa (820x1180 = 0,695) también caen aquí:
+        es a propósito, la bandeja se ve bien en ellos. */
+
+  /* 2. Vertical ancho: cubrirla entera dejaría fuera la consola y los cartuchos.
+     Se ajusta para que quepa la zona importante (de x = 280 a x = 1090, unos 810 px
+     de escena) y arriba y abajo queda el color de fondo. */
   @media (orientation: portrait) {
     .escena { --w: min(var(--alto) * 1.7778, 100vw * 1360 / 810); }
+  }
+
+  /* 3. Vertical estrecho (móvil de pie): escena + bandeja.
+     - Ancho: caben 600 px de escena (de x = 475 a x = 1075: la tele entera y la consola).
+     - Alto: la escena (765) + la bandeja (hasta 1020). Si la pantalla es baja, manda el alto.
+     - Todo el conjunto (escena + bandeja) queda centrado: en horizontal, en x = 775
+       (el centro de esos 600 px); en vertical, el bloque de 1020 de alto. */
+  @media (orientation: portrait) and (max-aspect-ratio: 18/25) {
+    .escena {
+      --w: min(100vw * 1360 / 600, var(--alto) * 1360 / 1020);
+      --x0: calc(50vw - var(--u) * 775);
+      --y0: calc((var(--alto) - var(--u) * 1020) / 2);
+    }
+
+    /* La bandeja: una franja oscura pegada bajo el mueble (empieza en y = 765, donde acaba)
+       donde esperan los cartuchos. Ocupa SIEMPRE todo el ancho de la pantalla: empieza en el
+       borde izquierdo (−x0, porque se mide desde la escena) y mide 100vw.
+       (::before va antes que las imágenes, así que queda por debajo de los cartuchos) */
+    .escena::before {
+      content: ''; position: absolute;
+      left: calc(-1 * var(--x0)); width: 100vw;
+      top: calc(765 * var(--u)); height: calc(195 * var(--u));
+      background: rgb(0 0 0 / .22);
+      box-shadow: inset 0 calc(4 * var(--u)) 0 rgb(0 0 0 / .25);
+    }
   }
 
   .escena img { position: absolute; display: block; max-width: none; user-select: none; }
@@ -60,6 +100,18 @@
   #naranja { left: calc(331 * var(--u));  top: calc(373 * var(--u));  width: calc(100 * var(--u)); }
   #violeta { left: calc(406 * var(--u));  top: calc(445 * var(--u));  width: calc(105 * var(--u)); }
   #verde   { left: calc(317 * var(--u));  top: calc(462 * var(--u));  width: calc(113 * var(--u)); }
+
+  /* 3. Vertical estrecho (móvil de pie): los cartuchos en fila dentro de la bandeja,
+     centrados en x = 775. Es su "sitio de la mesa" en el móvil: al soltarlos lejos de la
+     ranura vuelven aquí. Va DESPUÉS de las posiciones de arriba para poder cambiarlas.
+     (Más adelante, esta bandeja será un carrusel deslizable)
+     OJO: la condición debe ser IGUAL que la del primer bloque del punto de corte 3 (más arriba).
+     Si cambias el 18/25, cámbialo en los dos sitios. */
+  @media (orientation: portrait) and (max-aspect-ratio: 18/25) {
+    #naranja { left: calc(576 * var(--u)); top: calc(815 * var(--u)); }
+    #violeta { left: calc(716 * var(--u)); top: calc(815 * var(--u)); }
+    #verde   { left: calc(861 * var(--u)); top: calc(815 * var(--u)); }
+  }
 
   /* La ranura de la consola, medida dentro de la imagen de la consola:
      de 56 a 150 px en horizontal, y a 13 px del borde de arriba */
@@ -157,6 +209,7 @@
 </head>
 <body>
   <!-- Las capas, de abajo arriba. Cada una con data-img y en versión de noche por defecto -->
+  <div class="marco">
   <div class="escena" id="escena">
     <img class="pared" data-img="pared" src="../assets/img/escena/pared-noche.webp" alt="" draggable="false">
     <img class="mesa" data-img="mesa" src="../assets/img/escena/mesa-noche.webp" alt="" draggable="false">
@@ -165,6 +218,7 @@
     <img class="cartucho" id="naranja" data-img="cartucho-naranja" data-proyecto="naranja" src="../assets/img/escena/cartucho-naranja-noche.webp" alt="Cartucho naranja" draggable="false">
     <img class="cartucho" id="violeta" data-img="cartucho-violeta" data-proyecto="violeta" src="../assets/img/escena/cartucho-violeta-noche.webp" alt="Cartucho violeta" draggable="false">
     <img class="cartucho" id="verde" data-img="cartucho-verde" data-proyecto="verde" src="../assets/img/escena/cartucho-verde-noche.webp" alt="Cartucho verde" draggable="false">
+  </div>
   </div>
 
   <section class="proyecto" id="proyecto" aria-live="polite">
