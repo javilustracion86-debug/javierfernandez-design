@@ -5,6 +5,12 @@
 <!-- Sin esta línea, el móvil pinta la página como si fuera un ordenador y la encoge -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Práctica 9</title>
+<script>
+  // Antes de pintar nada: si en esta pestaña se eligió día, se marca ya en <html>.
+  // (Se guarda al pulsar el botón Día/Noche; ver el script del final.)
+  try { if (sessionStorage.getItem('modo') === 'dia') document.documentElement.classList.add('dia'); }
+  catch { /* sin almacenamiento: se queda de noche */ }
+</script>
 <style>
   /* ===== Base ===== */
   * { box-sizing: border-box; }
@@ -13,7 +19,12 @@
   @supports (height: 100dvh) { :root { --alto: 100dvh; } }
   html, body { margin: 0; height: var(--alto); overflow: hidden; }
   body { background: #2b2a4c; transition: background .6s; }
-  body.dia { background: #e2b685; }
+  /* La clase "dia" va en <html>, no en el body: así se puede poner desde el <head>,
+     antes de que exista el body, y la página nace ya de día (sin fundido desde la noche) */
+  .dia body { background: #e2b685; }
+  /* Las imágenes de la escena no traen src en el HTML (lo pone el script de debajo de la escena).
+     Mientras no lo tienen, se esconden para que no asome su texto alternativo */
+  img[data-img]:not([src]) { visibility: hidden; }
 
   /* ===== La escena: siempre llena la pantalla =====
      Sigue siendo el lienzo de 1360 x 765 (proporción 16:9), pero ahora crece o encoge
@@ -208,18 +219,31 @@
 </style>
 </head>
 <body>
-  <!-- Las capas, de abajo arriba. Cada una con data-img y en versión de noche por defecto -->
+  <!-- Las capas, de abajo arriba. Cada una con data-img y SIN src: el script de justo
+       debajo les pone la versión de día o de noche, así solo se descarga la que se ve.
+       Por eso la escena necesita JavaScript para verse (igual que el arrastre y el botón),
+       y un validador avisará de que falta el src: es a propósito -->
   <div class="marco">
   <div class="escena" id="escena">
-    <img class="pared" data-img="pared" src="../assets/img/escena/pared-noche.webp" alt="" draggable="false">
-    <img class="mesa" data-img="mesa" src="../assets/img/escena/mesa-noche.webp" alt="" draggable="false">
-    <img class="tele" data-img="tele" src="../assets/img/escena/tele-noche.webp" alt="Tele" draggable="false">
-    <img id="consola" data-img="consola" src="../assets/img/escena/consola-noche.webp" alt="Consola" draggable="false">
-    <img class="cartucho" id="naranja" data-img="cartucho-naranja" data-proyecto="naranja" src="../assets/img/escena/cartucho-naranja-noche.webp" alt="Cartucho naranja" draggable="false">
-    <img class="cartucho" id="violeta" data-img="cartucho-violeta" data-proyecto="violeta" src="../assets/img/escena/cartucho-violeta-noche.webp" alt="Cartucho violeta" draggable="false">
-    <img class="cartucho" id="verde" data-img="cartucho-verde" data-proyecto="verde" src="../assets/img/escena/cartucho-verde-noche.webp" alt="Cartucho verde" draggable="false">
+    <img class="pared" data-img="pared" alt="" draggable="false">
+    <img class="mesa" data-img="mesa" alt="" draggable="false">
+    <img class="tele" data-img="tele" alt="Tele" draggable="false">
+    <img id="consola" data-img="consola" alt="Consola" draggable="false">
+    <img class="cartucho" id="naranja" data-img="cartucho-naranja" data-proyecto="naranja" alt="Cartucho naranja" draggable="false">
+    <img class="cartucho" id="violeta" data-img="cartucho-violeta" data-proyecto="violeta" alt="Cartucho violeta" draggable="false">
+    <img class="cartucho" id="verde" data-img="cartucho-verde" data-proyecto="verde" alt="Cartucho verde" draggable="false">
   </div>
   </div>
+  <script>
+    // Pone a cada imagen de la escena su versión de día o de noche (-dia / -noche).
+    // Va aquí, pegado a las imágenes, para que tengan src lo antes posible.
+    function ponerImagenes(dia) {
+      document.querySelectorAll('[data-img]').forEach(el => {
+        el.src = `../assets/img/escena/${el.dataset.img}-${dia ? 'dia' : 'noche'}.webp`;
+      });
+    }
+    ponerImagenes(document.documentElement.classList.contains('dia'));
+  </script>
 
   <section class="proyecto" id="proyecto" aria-live="polite">
     <h2 id="titulo"></h2>
@@ -231,18 +255,27 @@
   <script>
     // Práctica 9: el JavaScript es tuyo.
     //
-    // 1. Día y noche: al pulsar #modo, poner o quitar "dia" en el body,
+    // 1. Día y noche: al pulsar #modo, poner o quitar "dia" en <html>,
     //    cambiar el src de todas las imágenes con data-img (-noche / -dia)
     //    y el texto del botón.
-    modo.addEventListener('click', () => {
-      document.body.classList.toggle('dia');
-      const dia = document.body.classList.contains('dia');
+    function ponerModo(dia) {
+      document.documentElement.classList.toggle('dia', dia);
       modo.textContent = dia ? 'Noche' : 'Día';
-      document.querySelectorAll('[data-img]').forEach(el => {
-        const img = el.dataset.img;
-        el.src = `../assets/img/escena/${img}-${dia ? 'dia' : 'noche'}.webp`;
-      });
+      ponerImagenes(dia);
+    }
+
+    modo.addEventListener('click', () => {
+      const dia = !document.documentElement.classList.contains('dia');
+      ponerModo(dia);
+      // Se apunta el modo para que, al volver de un proyecto, la habitación siga igual.
+      // sessionStorage dura mientras la pestaña esté abierta; el try es por si el
+      // navegador no deja guardar (algunos modos privados) y entonces no pasa nada.
+      try { sessionStorage.setItem('modo', dia ? 'dia' : 'noche'); } catch { /* sin almacenamiento: no se guarda */ }
     });
+
+    // Al cargar, el script del <head> ya ha decidido el modo y el de la escena ha puesto
+    // las imágenes. Aquí solo falta el texto del botón.
+    if (document.documentElement.classList.contains('dia')) modo.textContent = 'Noche';
     
     //variables
         // El cartucho que se está arrastrando ahora mismo (null si ninguno).
