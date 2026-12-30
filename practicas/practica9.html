@@ -88,6 +88,13 @@
     50% { translate: 0 calc(0 * var(--u)); rotate: -3deg; }
   }
 
+  /* Vuelta a la mesa: si lo sueltas lejos de la ranura, regresa a su sitio.
+     --vuelta lo pone el JS a partir de VUELTA. La curva frena al final (como si se posara) */
+  :root { --vuelta: .4s; }
+  .cartucho.volviendo {
+    transition: left var(--vuelta) cubic-bezier(.2, .8, .2, 1), top var(--vuelta) cubic-bezier(.2, .8, .2, 1);
+  }
+
   /* Paso 2: baja a la ranura. La curva tiene un -.2: antes de bajar sube un pelín
      (anticipación, como coger impulso) y luego entra rápido.
      top y clip-path con la MISMA duración y curva → el corte se queda fijo en la ranura */
@@ -184,18 +191,20 @@
     });
     
     //variables
-        let offsetX = 0
-        let offsetY = 0
-        let arrastrando = false;
+        // El cartucho que se está arrastrando ahora mismo (null si ninguno).
+        // Solo se puede llevar UNO a la vez: con un dedo puesto, un segundo dedo no coge nada
+        let cartuchoEnMano = null;
 
         // Tiempos del encaje, en milisegundos
         const VIAJE  = 500;   // lo que tarda en llegar encima de la ranura (con el saltito)
         const PAUSA  = 100;   // espera arriba de la ranura antes de bajar (súbelo para que espere más)
         const BAJADA = 350;   // lo que tarda en meterse en la ranura
+        const VUELTA = 400;   // lo que tarda en volver a su sitio de la mesa si lo sueltas lejos
 
-        // Se los pasamos al CSS: las transiciones usan var(--viaje) y var(--bajada)
+        // Se los pasamos al CSS: las transiciones usan var(--viaje), var(--bajada) y var(--vuelta)
         document.documentElement.style.setProperty('--viaje', `${VIAJE}ms`);
         document.documentElement.style.setProperty('--bajada', `${BAJADA}ms`);
+        document.documentElement.style.setProperty('--vuelta', `${VUELTA}ms`);
 
         // Zoom a la tele
         const ZOOM = 1000;    // igual que el "transform 1s" de body.viendo-proyecto .escena en el CSS
@@ -212,43 +221,150 @@
 
         
     document.querySelectorAll('.cartucho').forEach(cartucho => {
-        //clic en el cartucho para ver el proyecto  
+      // El temporizador que quita "volviendo" (uno por cartucho, para poder cancelarlo)
+      let temporizadorVuelta;
+      // El temporizador del encaje en marcha (primero el del paso 2, luego el del paso 3),
+      // guardado para poder cancelarlo si vuelves a coger el cartucho mientras entra
+      let temporizadorEncaje;
+
+      // Estado del arrastre de ESTE cartucho
+      let arrastrando = false;
+      let puntero = null;   // qué dedo o ratón lo lleva (pointerId): los de otros dedos se ignoran
+      // Dónde se agarró, medido desde su esquina de arriba a la izquierda, en píxeles de ESCENA
+      // (no de pantalla): así sirve aunque cambie el tamaño de la ventana
+      let agarreX = 0;
+      let agarreY = 0;
+
+      // ¿Este evento es del dedo o ratón que está llevando este cartucho?
+      const esMiPuntero = (e) => arrastrando && e.pointerId === puntero;
+
+      // Lejos de la ranura (o toque cancelado): vuelve a su sitio de la mesa.
+      // Al borrar el left/top del JS vuelven a mandar los del CSS,
+      // y la clase "volviendo" hace que el cambio sea una transición y no un salto
+      function volverALaMesa() {
+        cartucho.classList.add('volviendo');
+        cartucho.style.left = '';
+        cartucho.style.top = '';
+        // Ya en su sitio, se quita la clase (si no se ha movido, no hay transición: se quita igual)
+        temporizadorVuelta = setTimeout(() => cartucho.classList.remove('volviendo'), VUELTA);
+      }
+
+      // Terminar el arrastre sin encajar: deja de seguir al puntero, vuelve a la mesa y apaga el brillo
+      function soltarSinEncajar() {
+        arrastrando = false;
+        cartuchoEnMano = null;
+        volverALaMesa();
+        consola.classList.remove('brilla');
+      }
+
+      // coger el cartucho (pulsar con el ratón o poner el dedo)
       cartucho.addEventListener("pointerdown", (e) => {
+        // Solo con el botón principal del ratón (o el dedo / lápiz, que siempre dan 0).
+        // Con el derecho sale el menú contextual y el soltar puede no llegar nunca
+        if (e.button !== 0) return;
         // Durante el zoom no se puede coger otro cartucho
         if (document.body.classList.contains('viendo-proyecto')) return;
+        // Si ya se está llevando un cartucho (este u otro), un segundo dedo no hace nada
+        if (cartuchoEnMano) return;
+        // Mientras OTRO cartucho está entrando en la consola, no se puede coger este
+        // (así nunca hay dos cartuchos en la ranura ni dos zooms a la vez)
+        const entrando = document.querySelector('.cartucho.encajando, .cartucho.dentro');
+        if (entrando && entrando !== cartucho) return;
         arrastrando = true;
-        // Si ya estaba encajado: entero otra vez y sin transiciones, para que siga al ratón sin retraso
-        cartucho.classList.remove('encajando', 'dentro');
+        puntero = e.pointerId;
+        cartuchoEnMano = cartucho;
+
+        // Si este cartucho estaba entrando: se cancela el encaje (ya no habrá zoom)
+        clearTimeout(temporizadorEncaje);
+
+        const u = escena.offsetWidth / 1360;
+
+        // Si lo coges a mitad de un movimiento (volviendo a la mesa, viajando a la ranura o bajando):
+        // se queda donde está en ese instante. offsetLeft/offsetTop dan la posición a mitad de la
+        // transición; se escribe a mano ANTES de quitar las clases, porque al quitarlas la transición
+        // se corta y el cartucho saltaría a su destino (y el punto agarrado ya no estaría bajo el cursor)
+        const enMovimiento = ['volviendo', 'encajando', 'dentro'].some(c => cartucho.classList.contains(c));
+        if (enMovimiento) {
+          clearTimeout(temporizadorVuelta);
+          cartucho.style.left = `calc(${cartucho.offsetLeft / u} * var(--u))`;
+          cartucho.style.top  = `calc(${cartucho.offsetTop / u} * var(--u))`;
+        }
+
+        // El giro del saltito, si lo coges a mitad del viaje (se lee antes de quitar la clase,
+        // que corta la animación; "none" si no estaba girado)
+        const giro = getComputedStyle(cartucho).rotate;
+
+        // Entero otra vez y sin transiciones, para que siga al ratón sin retraso
+        cartucho.classList.remove('volviendo', 'encajando', 'dentro');
+        // Se mide DESPUÉS de quitar las clases: así el ladeo del encaje no agranda la caja
         const posicion = cartucho.getBoundingClientRect();
-        offsetX = e.clientX - posicion.left;
-        offsetY = e.clientY - posicion.top;
+        agarreX = (e.clientX - posicion.left) / u;   // pantalla → escena: ÷ u
+        agarreY = (e.clientY - posicion.top) / u;
         cartucho.setPointerCapture(e.pointerId);
+
+        // Se endereza suave desde el giro que llevaba, en vez de de golpe
+        // (con "reducir movimiento" activado en el sistema, se endereza directamente)
+        const reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (giro !== 'none' && !reducir) {
+          cartucho.animate([{ rotate: giro }, { rotate: '0deg' }], { duration: 150, easing: 'ease-out' });
+        }
       });
-        
-      // movimiento arrastre mientras está pulsado   
+
+      // movimiento arrastre mientras está pulsado
        cartucho.addEventListener("pointermove", (e) => {
-        if (arrastrando) {
-          // Las mitades se miden ahora, no al cargar: la imagen ya está cargada
-          // y el tamaño es el de la ventana actual
-          const mitadAnchoCartucho = cartucho.offsetWidth / 2;
-          const mitadAltoCartucho = cartucho.offsetHeight / 2;
+        if (esMiPuntero(e)) {
+          // Todo en píxeles de escena: el cursor dentro de la escena, menos el punto agarrado.
+          // Así el punto que agarraste se queda pegado al cursor, sin salto.
           const caja = escena.getBoundingClientRect();
-          const x = e.clientX - caja.left - mitadAnchoCartucho;
-          const y = e.clientY - caja.top - mitadAltoCartucho;
-          const u = escena.offsetWidth / 1360; 
-          cartucho.style.left = `calc(${x / u} * var(--u))`;
-          cartucho.style.top = `calc(${y / u} * var(--u))`;
+          const u = escena.offsetWidth / 1360;
+          const x = (e.clientX - caja.left) / u - agarreX;
+          const y = (e.clientY - caja.top) / u - agarreY;
+          cartucho.style.left = `calc(${x} * var(--u))`;
+          cartucho.style.top = `calc(${y} * var(--u))`;
           // Después de moverlo: así se comprueba con la posición nueva
           comprobarBrillo(cartucho);
         }
       });
 
+      // Si el navegador interrumpe el toque (una notificación, un gesto del sistema...)
+      // no llega pointerup sino pointercancel: se trata como soltarlo lejos, sin encajar
+      cartucho.addEventListener("pointercancel", (e) => {
+        if (esMiPuntero(e)) soltarSinEncajar();
+      });
+
+      // Si el cartucho pierde el puntero por cualquier otro motivo sin que llegue pointerup
+      // ni pointercancel, también cuenta como soltarlo lejos (así no se queda pegado al ratón).
+      // Tras un pointerup o pointercancel normal también llega, pero entonces arrastrando
+      // ya es false y no hace nada
+      cartucho.addEventListener("lostpointercapture", (e) => {
+        if (esMiPuntero(e)) soltarSinEncajar();
+      });
+
+      // Cuando la página se va (por ejemplo, botón atrás), el navegador puede guardarla congelada
+      // con sus temporizadores pendientes, y al volver con "adelante" los deja terminar.
+      // Por eso, al irse:
+      // - si este cartucho estaba cogido, se suelta (así no queda ninguno "en la mano")
+      // - si estaba entrando en la consola, se cancela el encaje (si no, al volver haría el zoom y navegaría solo)
+      addEventListener("pagehide", () => {
+        if (arrastrando) soltarSinEncajar();
+        clearTimeout(temporizadorEncaje);
+      });
+
       // al soltar el cartucho, dejar de arrastrar, encajarlo si está cerca y apagar el brillo
-      cartucho.addEventListener("pointerup", () => {
+      cartucho.addEventListener("pointerup", (e) => {
+        // Solo si ESTE cartucho se había cogido con este dedo o ratón (durante el zoom, por ejemplo,
+        // el pointerdown no lo coge; sin esto, soltar encima lo mandaría de vuelta a la mesa)
+        if (!esMiPuntero(e)) return;
         arrastrando = false;
+        cartuchoEnMano = null;
+
+        // La ranura está ocupada si otro cartucho está entrando o ya ha empezado el zoom
+        // (no debería pasar, porque entonces no se puede coger ninguno; es una red de seguridad)
+        const ocupada = document.querySelector('.cartucho.encajando, .cartucho.dentro')
+                     || document.body.classList.contains('viendo-proyecto');
 
         // encaje del cartucho en la ranura (se pregunta ANTES de apagar el brillo)
-        if (comprobarBrillo(cartucho)) {
+        if (!ocupada && comprobarBrillo(cartucho)) {
           // Todas las cuentas en píxeles de ESCENA (los números de tu dibujo)
           const u = escena.offsetWidth / 1360;
           const ancho = cartucho.offsetWidth / u;   // pantalla → escena: ÷ u
@@ -267,15 +383,17 @@
           cartucho.style.top  = `calc(${yFinal - corte} * var(--u))`;
 
           // Paso 2: tras el viaje y la pausa, baja y la máscara crece lo mismo
-          setTimeout(() => {
+          temporizadorEncaje = setTimeout(() => {
             cartucho.classList.remove('encajando');
             cartucho.classList.add('dentro');
             cartucho.style.setProperty('--corte', `calc(${corte} * var(--u))`);
             cartucho.style.top = `calc(${yFinal} * var(--u))`;
 
             // Paso 3: cuando ya ha entrado (tras la BAJADA), zoom a la tele con su proyecto
-            setTimeout(() => mostrarProyecto(cartucho.dataset.proyecto), BAJADA);
+            temporizadorEncaje = setTimeout(() => mostrarProyecto(cartucho.dataset.proyecto), BAJADA);
           }, VIAJE + PAUSA);
+        } else {
+          volverALaMesa();
         }
 
         consola.classList.remove('brilla');
@@ -304,6 +422,9 @@
         return cerca;
       }
 
+    // El temporizador que navega al proyecto al terminar el zoom (guardado para poder cancelarlo)
+    let temporizadorZoom;
+
     // Zoom a la tele: rellena el panel, pone la clase en el body (el CSS hace el zoom)
     // y, cuando el zoom termina, se va a la página propia de ese proyecto
     function mostrarProyecto(nombre) {
@@ -311,8 +432,12 @@
       titulo.textContent = datos.titulo;
       descripcion.textContent = datos.descripcion;
       document.body.classList.add('viendo-proyecto');
-      setTimeout(() => { location.href = datos.pagina; }, ZOOM);
+      temporizadorZoom = setTimeout(() => { location.href = datos.pagina; }, ZOOM);
     }
+
+    // Si la página se va a mitad del zoom, se cancela la navegación pendiente:
+    // si no, al volver con "adelante" desde la copia guardada, se iría sola al proyecto
+    addEventListener('pagehide', () => clearTimeout(temporizadorZoom));
 
     // Devuelve los cartuchos a su sitio de la mesa: sin clases del encaje
     // y sin left/top escritos por el JS (vuelven a mandar los del CSS)
