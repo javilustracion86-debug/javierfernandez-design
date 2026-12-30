@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- Sin esta línea, el móvil pinta la página como si fuera un ordenador y la encoge -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Práctica 9</title>
+<style>
+  /* ===== Base ===== */
+  * { box-sizing: border-box; }
+  /* Alto de la pantalla. En móvil, 100dvh descuenta la barra del navegador (100vh no) */
+  :root { --alto: 100vh; }
+  @supports (height: 100dvh) { :root { --alto: 100dvh; } }
+  html, body { margin: 0; height: var(--alto); overflow: hidden; }
+  body { background: #2b2a4c; transition: background .6s; }
+  body.dia { background: #e2b685; }
+
+  /* ===== La escena: siempre llena la pantalla =====
+     Sigue siendo el lienzo de 1360 x 765 (proporción 16:9), pero ahora crece o encoge
+     con la ventana. Para no tener que pasar todas las medidas a %, usamos una unidad:
+       --u = lo que mide 1 "píxel de la escena" en la pantalla de verdad.
+     Así cada medida se escribe con el mismo número de antes: calc(331 * var(--u)).
+
+     --w (ancho de la escena) es el mayor de:
+       100vw      → llena el ancho
+       177.78 alto → llena el alto (16 / 9 = 1.7778)
+     Así siempre cubre toda la pantalla y lo que sobra se recorta por los bordes. */
+  .escena {
+    --w: max(100vw, var(--alto) * 1.7778);
+    --h: calc(var(--w) * 765 / 1360);
+    --u: calc(var(--w) / 1360);
+    /* Dónde empieza la escena:
+       - En horizontal, centrada: lo que sobra se recorta igual por los dos lados.
+       - En vertical, si sobra escena (pantalla muy panorámica), se recorta un 30 % por
+         arriba y un 70 % por abajo (el mueble): así se corta poco la tele y la consola
+         sigue entera. Si subes el .3, se ve más mueble y menos antena; si lo bajas, al revés.
+         Si falta escena (móvil de pie), queda centrada. */
+    --x0: calc((100vw - var(--w)) / 2);
+    --y0: max((var(--alto) - var(--h)) / 2, (var(--alto) - var(--h)) * .3);
+    position: absolute;
+    width: var(--w); height: var(--h);
+    left: var(--x0);
+    top: var(--y0);
+  }
+
+  /* Pantalla vertical (móvil de pie): cubrirla entera dejaría fuera la consola y los
+     cartuchos. Aquí se ajusta para que quepa la zona importante (de x = 280 a x = 1090,
+     unos 810 px de escena) y arriba y abajo queda el color de fondo. */
+  @media (orientation: portrait) {
+    .escena { --w: min(var(--alto) * 1.7778, 100vw * 1360 / 810); }
+  }
+
+  .escena img { position: absolute; display: block; max-width: none; user-select: none; }
+
+  /* Posiciones de cada capa, en píxeles de escena (los mismos números de antes) */
+  .pared   { left: 0;                      top: 0;                      width: calc(1360 * var(--u)); }
+  .mesa    { left: 0;                      top: calc(433 * var(--u));  width: calc(1360 * var(--u)); }
+  .tele    { left: calc(495 * var(--u));  top: calc(33 * var(--u));   width: calc(560 * var(--u)); }
+  #consola { left: calc(675 * var(--u));  top: calc(484 * var(--u));  width: calc(215 * var(--u)); transition: filter .2s; }
+  #naranja { left: calc(331 * var(--u));  top: calc(373 * var(--u));  width: calc(100 * var(--u)); }
+  #violeta { left: calc(406 * var(--u));  top: calc(445 * var(--u));  width: calc(105 * var(--u)); }
+  #verde   { left: calc(317 * var(--u));  top: calc(462 * var(--u));  width: calc(113 * var(--u)); }
+
+  /* La ranura de la consola, medida dentro de la imagen de la consola:
+     de 56 a 150 px en horizontal, y a 13 px del borde de arriba */
+
+  /* ===== Brillo de la consola (el resplandor también crece con la escena) ===== */
+  #consola.brilla { filter: drop-shadow(0 0 calc(10 * var(--u)) #ff8a5c) drop-shadow(0 0 calc(26 * var(--u)) #ff6428); }
+
+  /* ===== Cartuchos ===== */
+  /* touch-action: none → en el móvil, arrastrar el cartucho no mueve ni amplía la página */
+  .cartucho { cursor: grab; clip-path: inset(0 0 0 0); touch-action: none; }
+  .cartucho:active { cursor: grabbing; }
+  /* Encaje en dos pasos, como en la práctica 8 (las clases las pone tu JavaScript) */
+  .cartucho.encajando { transition: left 1.2s cubic-bezier(.5, .3, .3, 1), top .3s cubic-bezier(1, .3, .3, 1); }
+  .cartucho.dentro {
+    clip-path: inset(0 0 var(--corte) 0);
+    transition: top .3s cubic-bezier(1, .3, .3, 1), clip-path .3s cubic-bezier(1, .3, .3, 1);
+  }
+
+  /* ===== Zoom a la tele =====
+     Centro de la pantalla de la tele en esta escena: (739, 318).
+     Con "viendo-proyecto" en el body, la escena se amplía 3 veces centrada en ese punto.
+     Para llevar la tele al centro de la ventana, se mueve lo que hay entre el centro de la
+     ventana (50vw, alto / 2) y donde está ahora la tele (x0 + 739, y0 + 318) */
+  .escena {
+    transform-origin: calc(739 * var(--u)) calc(318 * var(--u));
+    transition: transform 1s ease-in-out, opacity .5s ease-out;
+  }
+  body.viendo-proyecto .escena {
+    transform: translate(calc(50vw - var(--x0) - 739 * var(--u)), calc(var(--alto) / 2 - var(--y0) - 318 * var(--u))) scale(3);
+    opacity: 0;
+    transition: transform 1s ease-in-out, opacity .5s ease-in .5s;
+  }
+
+  /* ===== Contenido del proyecto ===== */
+  .proyecto {
+    position: fixed; inset: 0; display: grid; place-content: center; gap: 16px;
+    padding: max(24px, 5vw); text-align: center; color: #f4f1ea; font-family: monospace;
+    background: #1a1c2e;
+    opacity: 0; visibility: hidden; transform: scale(.4);
+    transition: opacity .6s ease-in, visibility 0s .6s, transform 1s ease-in-out;
+  }
+  body.viendo-proyecto .proyecto {
+    opacity: 1; visibility: visible; transform: scale(1);
+    transition: opacity .6s ease-out .4s, visibility 0s .4s, transform 1s ease-in-out;
+  }
+  /* clamp(mínimo, ideal, máximo): el texto crece con la pantalla, pero sin pasarse */
+  .proyecto h2 { margin: 0; font-size: clamp(22px, 4vw, 40px); color: #7fe0e8; }
+  .proyecto p { margin: 0; font-size: clamp(15px, 2vw, 20px); max-width: 40ch; line-height: 1.5; }
+
+  /* ===== Botón de día y noche ===== */
+  .modo {
+    /* env(safe-area-inset-…) = el hueco de la muesca o la barra del iPhone */
+    position: fixed; z-index: 10;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    border: 0; padding: 12px 16px; min-height: 44px; cursor: pointer;
+    background: #ff8a5c; color: #1a1c2e; font: 14px monospace;
+    box-shadow: 4px 4px 0 rgb(0 0 0 / .45);
+  }
+  .modo:focus-visible { outline: 3px solid #7fe0e8; outline-offset: 3px; }
+
+  /* Sin animaciones si el usuario las tiene desactivadas en su sistema */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <!-- Las capas, de abajo arriba. Cada una con data-img y en versión de noche por defecto -->
+  <div class="escena" id="escena">
+    <img class="pared" data-img="pared" src="../assets/img/escena/pared-noche.webp" alt="" draggable="false">
+    <img class="mesa" data-img="mesa" src="../assets/img/escena/mesa-noche.webp" alt="" draggable="false">
+    <img class="tele" data-img="tele" src="../assets/img/escena/tele-noche.webp" alt="Tele" draggable="false">
+    <img id="consola" data-img="consola" src="../assets/img/escena/consola-noche.webp" alt="Consola" draggable="false">
+    <img class="cartucho" id="naranja" data-img="cartucho-naranja" data-proyecto="naranja" src="../assets/img/escena/cartucho-naranja-noche.webp" alt="Cartucho naranja" draggable="false">
+    <img class="cartucho" id="violeta" data-img="cartucho-violeta" data-proyecto="violeta" src="../assets/img/escena/cartucho-violeta-noche.webp" alt="Cartucho violeta" draggable="false">
+    <img class="cartucho" id="verde" data-img="cartucho-verde" data-proyecto="verde" src="../assets/img/escena/cartucho-verde-noche.webp" alt="Cartucho verde" draggable="false">
+  </div>
+
+  <section class="proyecto" id="proyecto" aria-live="polite">
+    <h2 id="titulo"></h2>
+    <p id="descripcion"></p>
+  </section>
+
+  <button class="modo" id="modo">Día</button>
+
+  <script>
+    // Práctica 9: el JavaScript es tuyo.
+    //
+    // 1. Día y noche: al pulsar #modo, poner o quitar "dia" en el body,
+    //    cambiar el src de todas las imágenes con data-img (-noche / -dia)
+    //    y el texto del botón.
+    modo.addEventListener('click', () => {
+      document.body.classList.toggle('dia');
+      const dia = document.body.classList.contains('dia');
+      modo.textContent = dia ? 'Noche' : 'Día';
+      document.querySelectorAll('[data-img]').forEach(el => {
+        const img = el.dataset.img;
+        el.src = `../assets/img/escena/${img}-${dia ? 'dia' : 'noche'}.webp`;
+      });
+    });
+    
+    //variables
+        let offsetX = 0
+        let offsetY = 0
+        let arrastrando = false;
+        
+
+        
+    document.querySelectorAll('.cartucho').forEach(cartucho => {
+      // coger: memorizar por qué punto del cartucho lo has cogido (ratón − cartucho)
+      cartucho.addEventListener("pointerdown", (e) => {
+        arrastrando = true;
+        const posicion = cartucho.getBoundingClientRect();
+        offsetX = e.clientX - posicion.left;
+        offsetY = e.clientY - posicion.top;
+        cartucho.setPointerCapture(e.pointerId);
+      });
+
+      // mover: colocar el cartucho dentro de la escena (ratón − escena − punto de agarre)
+      cartucho.addEventListener("pointermove", (e) => {
+        if (arrastrando) {
+          const caja = escena.getBoundingClientRect();   // primero la caja: x e y la usan
+          const x = e.clientX - caja.left - offsetX;
+          const y = e.clientY - caja.top - offsetY;
+          const u = escena.offsetWidth / 1360;
+          cartucho.style.left = `calc(${x / u} * var(--u))`;
+          cartucho.style.top = `calc(${y / u} * var(--u))`;
+        }
+      });
+
+      // soltar: dejar de arrastrar
+      cartucho.addEventListener("pointerup", () => {
+        arrastrando = false;
+      });
+    });
+   
+
+    
+
+    //
+    // 3. La escena ahora cambia de tamaño con la ventana (responsive):
+    //    - offsetLeft, offsetTop, offsetWidth… dan píxeles de PANTALLA, no de escena.
+    //      Para pasar un número de escena (como los 13 px de la ranura) a pantalla:
+    //        const u = escena.offsetWidth / 1360;   // lo mismo que --u en el CSS
+    //        const ranuraY = consola.offsetTop + 13 * u;
+    //      Calcula u cada vez que lo uses (al soltar, al mover): cambia si giras el móvil.
+    //    - La escena ya no empieza en (0, 0): está centrada y puede salirse por los bordes.
+    //      El arrastre de la práctica 8 sigue valiendo, porque trabaja con diferencias
+    //      (distanciaX = clientX - offsetLeft), pero no compares clientX con offsetLeft.
+    //    - El cartucho que encajas queda con un left/top en px fijos: si cambias el tamaño
+    //      de la ventana, ya no estará en su sitio. Para que se recoloque solo, guárdalo
+    //      en unidades de escena:  cartucho.style.left = `calc(${x / u} * var(--u))`;
+
+  </script>
+</body>
+</html>
