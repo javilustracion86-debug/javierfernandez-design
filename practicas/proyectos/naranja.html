@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proyecto naranja</title>
 <style>
   /* Mismo fondo que el panel de la práctica 8: así el salto entre páginas no se nota */
@@ -15,6 +16,14 @@
 <body>
   <h1>Proyecto naranja</h1>
   <p>Texto de ejemplo: aquí irá la descripción del primer proyecto.</p>
-  <p><a href="../practica8.html?desde=naranja">Volver a la habitación</a></p>
+  <p><a id="volver" href="../practica8.html?desde=naranja">Volver a la habitación</a></p>
+  <script>
+    // ¿A qué práctica hay que volver? La práctica 9 llega con "?volver=practica9".
+    // Solo se aceptan las prácticas conocidas; si no viene nada, se vuelve a la 8.
+    const volver = new URLSearchParams(location.search).get('volver');
+    if (volver === 'practica9') {
+      document.getElementById('volver').href = '../practica9.html?desde=naranja';
+    }
+  </script>
 </body>
 </html>

@@ -71,11 +71,29 @@
   /* touch-action: none → en el móvil, arrastrar el cartucho no mueve ni amplía la página */
   .cartucho { cursor: grab; clip-path: inset(0 0 0 0); touch-action: none; }
   .cartucho:active { cursor: grabbing; }
-  /* Encaje en dos pasos, como en la práctica 8 (las clases las pone tu JavaScript) */
-  .cartucho.encajando { transition: left 1.2s cubic-bezier(.5, .3, .3, 1), top .3s cubic-bezier(1, .3, .3, 1); }
+  /* Encaje en dos pasos, como en la práctica 8 (las clases las pone tu JavaScript).
+     --viaje y --bajada los pone el JS a partir de VIAJE y BAJADA: así CSS y JS no se desajustan.
+     Los valores de aquí solo se usan si el JS no los ha puesto. */
+  :root { --viaje: .5s; --bajada: .35s; }
+
+  /* Paso 1: viaja en diagonal (left y top a la vez, con la misma curva suave)
+     y, además, da un saltito en arco y se ladea un poco (animación "saltito") */
+  .cartucho.encajando {
+    transition: left var(--viaje) cubic-bezier(.45, 0, .25, 1), top var(--viaje) cubic-bezier(.45, 0, .25, 1);
+    animation: saltito var(--viaje) ease-in-out;
+  }
+  /* Solo el 50 %: al principio y al final vale lo normal (sin mover ni girar).
+     translate y rotate son propiedades aparte: no pisan el left/top de la transición */
+  @keyframes saltito {
+    50% { translate: 0 calc(0 * var(--u)); rotate: -3deg; }
+  }
+
+  /* Paso 2: baja a la ranura. La curva tiene un -.2: antes de bajar sube un pelín
+     (anticipación, como coger impulso) y luego entra rápido.
+     top y clip-path con la MISMA duración y curva → el corte se queda fijo en la ranura */
   .cartucho.dentro {
     clip-path: inset(0 0 var(--corte) 0);
-    transition: top .3s cubic-bezier(1, .3, .3, 1), clip-path .3s cubic-bezier(1, .3, .3, 1);
+    transition: top var(--bajada) cubic-bezier(.5, -.2, .7, 1), clip-path var(--bajada) cubic-bezier(.5, -.2, .7, 1);
   }
 
   /* ===== Zoom a la tele =====
@@ -92,6 +110,9 @@
     opacity: 0;
     transition: transform 1s ease-in-out, opacity .5s ease-in .5s;
   }
+
+  /* Para colocar el zoom de golpe (sin animación) al volver desde la página de un proyecto */
+  .sin-transicion, .sin-transicion * { transition: none !important; }
 
   /* ===== Contenido del proyecto ===== */
   .proyecto {
@@ -123,7 +144,7 @@
 
   /* Sin animaciones si el usuario las tiene desactivadas en su sistema */
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 </style>
 </head>
@@ -166,53 +187,173 @@
         let offsetX = 0
         let offsetY = 0
         let arrastrando = false;
-        
+
+        // Tiempos del encaje, en milisegundos
+        const VIAJE  = 500;   // lo que tarda en llegar encima de la ranura (con el saltito)
+        const PAUSA  = 100;   // espera arriba de la ranura antes de bajar (súbelo para que espere más)
+        const BAJADA = 350;   // lo que tarda en meterse en la ranura
+
+        // Se los pasamos al CSS: las transiciones usan var(--viaje) y var(--bajada)
+        document.documentElement.style.setProperty('--viaje', `${VIAJE}ms`);
+        document.documentElement.style.setProperty('--bajada', `${BAJADA}ms`);
+
+        // Zoom a la tele
+        const ZOOM = 1000;    // igual que el "transform 1s" de body.viendo-proyecto .escena en el CSS
+
+        // Los datos de cada proyecto. La clave es el data-proyecto de su cartucho.
+        // "pagina" es la página propia de cada proyecto, a la que se va cuando termina el zoom.
+        // El "?volver=practica9" le dice a esa página a dónde tiene que volver.
+        const proyectos = {
+          naranja: { titulo: 'Proyecto naranja', descripcion: 'Texto de ejemplo: aquí irá la descripción del primer proyecto.',  pagina: 'proyectos/naranja.html?volver=practica9' },
+          violeta: { titulo: 'Proyecto violeta', descripcion: 'Texto de ejemplo: aquí irá la descripción del segundo proyecto.', pagina: 'proyectos/violeta.html?volver=practica9' },
+          verde:   { titulo: 'Proyecto verde',   descripcion: 'Texto de ejemplo: aquí irá la descripción del tercer proyecto.',  pagina: 'proyectos/verde.html?volver=practica9' }
+        };
+
 
         
     document.querySelectorAll('.cartucho').forEach(cartucho => {
-      // coger: memorizar por qué punto del cartucho lo has cogido (ratón − cartucho)
+        //clic en el cartucho para ver el proyecto  
       cartucho.addEventListener("pointerdown", (e) => {
+        // Durante el zoom no se puede coger otro cartucho
+        if (document.body.classList.contains('viendo-proyecto')) return;
         arrastrando = true;
+        // Si ya estaba encajado: entero otra vez y sin transiciones, para que siga al ratón sin retraso
+        cartucho.classList.remove('encajando', 'dentro');
         const posicion = cartucho.getBoundingClientRect();
         offsetX = e.clientX - posicion.left;
         offsetY = e.clientY - posicion.top;
         cartucho.setPointerCapture(e.pointerId);
       });
-
-      // mover: colocar el cartucho dentro de la escena (ratón − escena − punto de agarre)
-      cartucho.addEventListener("pointermove", (e) => {
+        
+      // movimiento arrastre mientras está pulsado   
+       cartucho.addEventListener("pointermove", (e) => {
         if (arrastrando) {
-          const caja = escena.getBoundingClientRect();   // primero la caja: x e y la usan
-          const x = e.clientX - caja.left - offsetX;
-          const y = e.clientY - caja.top - offsetY;
-          const u = escena.offsetWidth / 1360;
+          // Las mitades se miden ahora, no al cargar: la imagen ya está cargada
+          // y el tamaño es el de la ventana actual
+          const mitadAnchoCartucho = cartucho.offsetWidth / 2;
+          const mitadAltoCartucho = cartucho.offsetHeight / 2;
+          const caja = escena.getBoundingClientRect();
+          const x = e.clientX - caja.left - mitadAnchoCartucho;
+          const y = e.clientY - caja.top - mitadAltoCartucho;
+          const u = escena.offsetWidth / 1360; 
           cartucho.style.left = `calc(${x / u} * var(--u))`;
           cartucho.style.top = `calc(${y / u} * var(--u))`;
+          // Después de moverlo: así se comprueba con la posición nueva
+          comprobarBrillo(cartucho);
         }
       });
 
-      // soltar: dejar de arrastrar
+      // al soltar el cartucho, dejar de arrastrar, encajarlo si está cerca y apagar el brillo
       cartucho.addEventListener("pointerup", () => {
         arrastrando = false;
+
+        // encaje del cartucho en la ranura (se pregunta ANTES de apagar el brillo)
+        if (comprobarBrillo(cartucho)) {
+          // Todas las cuentas en píxeles de ESCENA (los números de tu dibujo)
+          const u = escena.offsetWidth / 1360;
+          const ancho = cartucho.offsetWidth / u;   // pantalla → escena: ÷ u
+          const alto  = cartucho.offsetHeight / u;
+
+          const centroRanura = 675 + (56 + 150) / 2;   // consola + mitad de la ranura = 778
+          const ranuraY      = 484 + 13;                // borde de arriba de la consola + 13 = 497
+          const xFinal = centroRanura - ancho / 2;      // el centro del cartucho, en el centro de la ranura
+          // Cuánto se mete en la consola: la mitad del cartucho (sube o baja el .5 para hundirlo más o menos)
+          const corte  = alto * .5;
+          const yFinal = ranuraY - alto + corte;        // dónde queda al final, ya metido
+
+          // Paso 1: viaja hasta ENCIMA de la ranura (con la punta justo en la ranura)
+          cartucho.classList.add('encajando');
+          cartucho.style.left = `calc(${xFinal} * var(--u))`;
+          cartucho.style.top  = `calc(${yFinal - corte} * var(--u))`;
+
+          // Paso 2: tras el viaje y la pausa, baja y la máscara crece lo mismo
+          setTimeout(() => {
+            cartucho.classList.remove('encajando');
+            cartucho.classList.add('dentro');
+            cartucho.style.setProperty('--corte', `calc(${corte} * var(--u))`);
+            cartucho.style.top = `calc(${yFinal} * var(--u))`;
+
+            // Paso 3: cuando ya ha entrado (tras la BAJADA), zoom a la tele con su proyecto
+            setTimeout(() => mostrarProyecto(cartucho.dataset.proyecto), BAJADA);
+          }, VIAJE + PAUSA);
+        }
+
+        consola.classList.remove('brilla');
       });
     });
-   
 
-    
+    // destello de la consola cuando acercamos el cartucho a la ranura
+    // (fuera del forEach: es un "ayudante" que solo responde sí o no)
+      function comprobarBrillo(cartucho) {
+        const u = escena.offsetWidth / 1360;
+
+        // La ranura, pasada de píxeles de escena a píxeles de pantalla (× u)
+        const ranuraIzq = consola.offsetLeft + 56 * u;
+        const ranuraDer = consola.offsetLeft + 150 * u;
+        const ranuraY   = consola.offsetTop + 13 * u;
+
+        // El centro del cartucho en horizontal y su borde de abajo
+        const centroX = cartucho.offsetLeft + cartucho.offsetWidth / 2;
+        const abajo   = cartucho.offsetTop + cartucho.offsetHeight;
+
+        // Cerca = el centro cae encima de la ranura y el borde de abajo está a menos de 50 px de escena
+        const cerca = centroX > ranuraIzq && centroX < ranuraDer
+                   && Math.abs(abajo - ranuraY) < 50 * u;
+
+        consola.classList.toggle('brilla', cerca);
+        return cerca;
+      }
+
+    // Zoom a la tele: rellena el panel, pone la clase en el body (el CSS hace el zoom)
+    // y, cuando el zoom termina, se va a la página propia de ese proyecto
+    function mostrarProyecto(nombre) {
+      const datos = proyectos[nombre];
+      titulo.textContent = datos.titulo;
+      descripcion.textContent = datos.descripcion;
+      document.body.classList.add('viendo-proyecto');
+      setTimeout(() => { location.href = datos.pagina; }, ZOOM);
+    }
+
+    // Devuelve los cartuchos a su sitio de la mesa: sin clases del encaje
+    // y sin left/top escritos por el JS (vuelven a mandar los del CSS)
+    function colocarCartuchos() {
+      document.querySelectorAll('.cartucho').forEach(cartucho => {
+        cartucho.classList.remove('encajando', 'dentro');
+        cartucho.style.left = '';
+        cartucho.style.top = '';
+      });
+    }
+
+    // Vuelta desde la página de un proyecto: "practica9.html?desde=naranja".
+    // 1. Se coloca el zoom de golpe (sin-transicion), como si siguiéramos dentro de la tele.
+    // 2. Cuando la página ha cargado, se quita la clase y el CSS hace el zoom out.
+    const desde = new URLSearchParams(location.search).get('desde');
+    if (proyectos[desde]) {
+      titulo.textContent = proyectos[desde].titulo;
+      descripcion.textContent = proyectos[desde].descripcion;
+      document.body.classList.add('sin-transicion', 'viendo-proyecto');
+      addEventListener('load', () => {
+        void document.body.offsetWidth;   // obliga al navegador a pintar el zoom antes de quitarlo
+        document.body.classList.remove('sin-transicion', 'viendo-proyecto');
+        history.replaceState(null, '', location.pathname);   // quita el ?desde= de la dirección
+      });
+    }
+
+    // Si se vuelve con el botón "atrás", el navegador puede enseñar la página tal y como se quedó
+    // (con el zoom puesto y el cartucho dentro). persisted = viene de esa copia guardada.
+    addEventListener('pageshow', (e) => {
+      if (e.persisted) {
+        colocarCartuchos();
+        document.body.classList.remove('viendo-proyecto');
+      }
+    });
+
+      
+     
+      
 
     //
-    // 3. La escena ahora cambia de tamaño con la ventana (responsive):
-    //    - offsetLeft, offsetTop, offsetWidth… dan píxeles de PANTALLA, no de escena.
-    //      Para pasar un número de escena (como los 13 px de la ranura) a pantalla:
-    //        const u = escena.offsetWidth / 1360;   // lo mismo que --u en el CSS
-    //        const ranuraY = consola.offsetTop + 13 * u;
-    //      Calcula u cada vez que lo uses (al soltar, al mover): cambia si giras el móvil.
-    //    - La escena ya no empieza en (0, 0): está centrada y puede salirse por los bordes.
-    //      El arrastre de la práctica 8 sigue valiendo, porque trabaja con diferencias
-    //      (distanciaX = clientX - offsetLeft), pero no compares clientX con offsetLeft.
-    //    - El cartucho que encajas queda con un left/top en px fijos: si cambias el tamaño
-    //      de la ventana, ya no estará en su sitio. Para que se recoloque solo, guárdalo
-    //      en unidades de escena:  cartucho.style.left = `calc(${x / u} * var(--u))`;
+    
 
   </script>
 </body>
